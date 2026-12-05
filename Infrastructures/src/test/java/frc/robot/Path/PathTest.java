@@ -354,4 +354,30 @@ class PathTest {
         assertEquals(path.length(), slow.length(), 0);
         for (int i = 0; i < 4; i++) assertEquals(path.cornerRadius(i), slow.cornerRadius(i), 0, "radius " + i);
     }
+
+    @Test
+    void closedLoopDrivesTheWholeLoop() {
+        // Start and end are the same point: the robot starts at rest on the end stop and must not finish there.
+        Path loop = new Path(new Point(0, 0), new Point(2, 0), new Point(2, 2), new Point(0, 2), new Point(0, 0));
+        Sim sim = new Sim(loop, 0, 20);
+        assertFalse(Double.isNaN(sim.finishTime), "finished");
+        assertTrue(sim.finishTime > 2, "finished after " + sim.finishTime + " s");
+        assertEquals(loop.length(), sim.lastProgress, POSITION_TOLERANCE, "end progress");
+        double farthest = sim.positions.stream().mapToDouble(p -> p.getDistance(loop.start())).max().orElse(0);
+        assertTrue(farthest > 2, "drove the loop, farthest " + farthest + " m from the start");
+    }
+
+    @Test
+    void middleStopNearTheStartIsNotReachedAtTheStart() {
+        // The stop lies within POSITION_TOLERANCE of the start, where the robot is at rest before moving.
+        Path path = new Path(new Point(0, 0), new Point(2, 0), new Point(2, 1), new Point(0.01, 0.01).stop(0.5),
+                new Point(0, 2));
+        Sim sim = new Sim(path, 0, 20);
+        assertFalse(Double.isNaN(sim.finishTime), "finished");
+        double nearCorner = sim.positions.stream().mapToDouble(p -> p.getDistance(new Translation2d(2, 1)))
+                .min().orElse(Double.POSITIVE_INFINITY);
+        assertTrue(nearCorner < 0.2, "drove to (2, 1) before the stop, closest " + nearCorner + " m");
+        double maxDistance = sim.maxDistance;
+        assertTrue(maxDistance <= 0.05, "stayed on the path, max distance " + maxDistance + " m");
+    }
 }

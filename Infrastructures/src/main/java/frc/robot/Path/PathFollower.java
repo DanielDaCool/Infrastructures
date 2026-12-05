@@ -109,7 +109,10 @@ public final class PathFollower {
         double measuredSpeed = Math.hypot(measuredFieldSpeeds.vxMetersPerSecond, measuredFieldSpeeds.vyMetersPerSecond);
         if (!Double.isFinite(measuredSpeed)) measuredSpeed = previousVelocity.getNorm();
         double stopDistance = position.getDistance(path.pointAt(stop.distance()));
-        boolean atStop = stopDistance < POSITION_TOLERANCE && measuredSpeed < STOP_SPEED;
+        // Only near the stop along the path too: a closed loop starts on its end stop, and a stop may lie next to an
+        // earlier stretch of the path.
+        boolean nearStop = progress >= stop.distance() - POSITION_TOLERANCE;
+        boolean atStop = nearStop && stopDistance < POSITION_TOLERANCE && measuredSpeed < STOP_SPEED;
         if (stopIndex == stops.size() - 1) {
             if (atStop && Math.abs(MathUtil.angleModulus(finalHeading - heading)) < ANGLE_TOLERANCE) {
                 finished = true;
@@ -124,7 +127,7 @@ public final class PathFollower {
                 segmentIndex = path.indexAt(progress);
             }
         }
-        if (waitLoops >= 0 || stopDistance < POSITION_TOLERANCE / 2) {
+        if (waitLoops >= 0 || nearStop && stopDistance < POSITION_TOLERANCE / 2) {
             previousSpeed = 0;
             previousVelocity = Translation2d.kZero;
             // Hold the stop's own heading. The robot may hold up to POSITION_TOLERANCE / 2 short of the stop, where
