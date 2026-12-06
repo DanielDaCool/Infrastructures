@@ -17,6 +17,9 @@ class AutoLoaderTest {
         assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("not json"));
         assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"paths\": [] }")); // no version
         assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": 2, \"paths\": [] }"));
+        assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": \"1\", \"paths\": [] }"));
+        assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": 1.5, \"paths\": [] }"));
+        assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": 1, \"paths\": [] } xyz"));
         assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": 1 }"));
         assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": 1, \"paths\": [ 3 ] }"));
         assertThrows(IllegalArgumentException.class, () -> AutoLoader.fromJson("{ \"version\": 1, \"paths\": [ \"\" ] }"));

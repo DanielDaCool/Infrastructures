@@ -30,6 +30,12 @@ class PathLoaderTest {
         assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("not json"));
         assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"points\": [] }")); // no version
         assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"version\": 2, \"points\": [] }"));
+        assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"version\": \"1\", \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] }"));
+        assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"version\": 1.5, \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] }"));
+        assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"version\": true, \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] }"));
+        assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"version\": 1, \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] } xyz"));
+        assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson("{ \"version\": 1, \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] } { \"version\": 1, \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] }"));
+        assertEquals(2.0, PathLoader.fromJson("{ \"version\": 1.0, \"points\": [ { \"x\": 0, \"y\": 0 }, { \"x\": 2, \"y\": 0 } ] }").length(), 1e-9); // 1.0 is 1
         assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson(
                 "{ \"version\": 1, \"points\": [ { \"x\": 0 }, { \"x\": 1, \"y\": 1 } ] }")); // missing y
         assertThrows(IllegalArgumentException.class, () -> PathLoader.fromJson(

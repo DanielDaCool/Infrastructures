@@ -1,5 +1,6 @@
 package frc.robot.Path;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.wpi.first.math.geometry.Rotation2d;
@@ -31,7 +32,9 @@ public final class PathLoader {
     private PathLoader() {}
 
     public static final int VERSION = 1;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** Text after the JSON object is an error, as in the path designer. */
+    private static final ObjectMapper MAPPER =
+            new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Set<String> ROOT_FIELDS = Set.of("version", "points", "limits");
     private static final Set<String> LIMIT_FIELDS = Set.of("maxVelocity", "maxAcceleration", "maxOmegaDeg");
     private static final Set<String> POINT_FIELDS = Set.of("x", "y", "angleDeg", "radius", "stop", "dwell");
@@ -57,8 +60,9 @@ public final class PathLoader {
             throw new IllegalArgumentException("not valid JSON: " + e.getMessage(), e);
         }
         if (root == null || !root.isObject()) throw new IllegalArgumentException("not a JSON object");
-        int version = root.path("version").asInt(-1);
-        if (version != VERSION) throw new IllegalArgumentException("version " + version + ", expected " + VERSION);
+        JsonNode version = root.path("version"); // a number, not "1"; 1.5 is not 1 (same as the path designer)
+        if (!version.isNumber() || version.asDouble() != VERSION)
+            throw new IllegalArgumentException("version " + version + ", expected " + VERSION);
         JsonNode list = root.path("points");
         if (!list.isArray()) throw new IllegalArgumentException("missing \"points\" array");
 

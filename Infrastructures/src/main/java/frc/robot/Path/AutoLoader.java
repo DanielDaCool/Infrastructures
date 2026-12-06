@@ -1,5 +1,6 @@
 package frc.robot.Path;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.wpi.first.wpilibj.Filesystem;
@@ -24,7 +25,9 @@ public final class AutoLoader {
     private AutoLoader() {}
 
     public static final int VERSION = 1;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** Text after the JSON object is an error, as in the path designer. */
+    private static final ObjectMapper MAPPER =
+            new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     /** @param name file name in deploy/autos, without ".json" */
     public static List<Path> load(String name) {
@@ -51,8 +54,9 @@ public final class AutoLoader {
             throw new IllegalArgumentException("not valid JSON: " + e.getMessage(), e);
         }
         if (root == null || !root.isObject()) throw new IllegalArgumentException("not a JSON object");
-        int version = root.path("version").asInt(-1);
-        if (version != VERSION) throw new IllegalArgumentException("version " + version + ", expected " + VERSION);
+        JsonNode version = root.path("version"); // a number, not "1"; 1.5 is not 1 (same as the path designer)
+        if (!version.isNumber() || version.asDouble() != VERSION)
+            throw new IllegalArgumentException("version " + version + ", expected " + VERSION);
         for (Iterator<String> fields = root.fieldNames(); fields.hasNext(); ) {
             String field = fields.next();
             if (!field.equals("version") && !field.equals("paths"))
