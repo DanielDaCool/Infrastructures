@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, development]
+    branches: [main, development, Paths, Kinematics, RobotPose]
   pull_request:
     branches: [main, development]
 
@@ -17,6 +17,9 @@ jobs:
   build-and-test:
     name: Build & Test (Java 17)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Infrastructures
     timeout-minutes: 20
 
     steps:
@@ -28,26 +31,18 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11'
 
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      - name: Build with Gradle
+      # build also runs the tests
+      - name: Build and test
         run: ./gradlew build --no-daemon
 
-      - name: Run Tests
-        run: ./gradlew test --no-daemon
-
-      - name: Upload Test Reports
+      - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: build/reports/tests/
+          path: Infrastructures/build/reports/tests/
           retention-days: 7
