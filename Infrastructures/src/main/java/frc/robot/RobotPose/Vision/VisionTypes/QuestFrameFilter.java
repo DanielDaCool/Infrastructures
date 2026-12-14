@@ -56,6 +56,8 @@ public final class QuestFrameFilter {
         this.gapSeconds = gapSeconds;
         this.blackoutSeconds = blackoutSeconds;
         this.periodSeconds = periodSeconds;
+        // First frame should re-align (the Quest starts at an arbitrary pose)
+        this.realignNext = true;
     }
 
     /**
