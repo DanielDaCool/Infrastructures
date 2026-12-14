@@ -132,10 +132,6 @@ On Windows, set `JAVA_HOME` to the WPILib 2026 JDK first (`C:\Users\Public\wpili
 - Kinematics and RobotPose: documented with simulation results in their design docs; no unit tests in this repo. Whether they have run on a robot is not stated in the repo.
 - `docs/library-plan.md` describes a plan to publish the code as an importable library like a vendor library. It is marked as a plan awaiting approval; this has not been done.
 
-## Built with AI assistance
-
-This library was built with substantial AI assistance (Claude, through Claude Code). AI agents drafted parts of the design documents, the Java implementation, the JUnit tests and the module guides; I directed and reviewed the work. One commit in the history is authored by Claude.
-
 ## License
 
-The project is built on the WPILib template and includes the WPILib license: [Infrastructures/WPILib-License.md](Infrastructures/WPILib-License.md). There is no separate license file for the library's own code.
+The library's own code is licensed under the [MIT License](LICENSE). The project is built on the WPILib template, whose files remain under the WPILib license: [Infrastructures/WPILib-License.md](Infrastructures/WPILib-License.md).
