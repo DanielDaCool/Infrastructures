@@ -1,222 +1,141 @@
 # Infrastructures
 
-[![WPILib](https://img.shields.io/badge/WPILib-2026.2.1-blue)](https://docs.wpilib.org/)
-[![Java](https://img.shields.io/badge/Java-17-orange)](https://adoptium.net/)
+A Java/WPILib code library for FRC swerve robots: path following, swerve kinematics and vision-fused pose estimation.
 
-FRC robot code infrastructure: path planning and following, swerve kinematics, and pose estimation.
+Written by [Daniel Skvirski](https://github.com/DanielDaCool), programmer on FRC team 5635 (Demacia).
 
-Each module lives on its own branch:
+## What it is
 
-- [Paths](https://github.com/DanielDaCool/Infrastructures/tree/Paths) — path planner and follower
-- [Kinematics](https://github.com/DanielDaCool/Infrastructures/tree/Kinematics) — swerve kinematics
-- [RobotPose](https://github.com/DanielDaCool/Infrastructures/tree/RobotPose) — pose estimation
+Infrastructures is three self-contained modules that a swerve robot project can copy in and use. It was written as a cleaner replacement for parts of the team's `DemaciaCode` robot code (the Kinematics and RobotPose modules are written as drop-in or migration targets for it).
 
-The `development` branch merges all modules together with an example robot project.
-
-## Path module
-
-A distance-based path planner and follower for FRC swerve robots. You give it the points the robot must drive through. The path passes through every point where it turns (each corner, stop and end point), with rounded arcs at the corners. A command drives the robot along it, using the pose and field speeds from your own drivetrain.
+It is aimed at FRC programmers who already have a working swerve drivetrain and want path following, better kinematics or pose estimation without writing them from scratch. It is not published as a vendor library or Maven package: you copy the package you want into your project (see [Using it](#using-it-in-a-robot-project)).
 
 > [!WARNING]
-> **Status: implemented, unit-tested in simulation, not yet run on a robot.** The default numbers are starting values, not tuned values.
+> The Path module has been unit-tested and run in simulation only. It has not been run on a real robot, and its default constants are starting values, not tuned values. The repo has no tests for the Kinematics or RobotPose modules.
 
-> [!NOTE]
-> The student guide (full API, headings, constants, troubleshooting) is
-> [Infrastructures/src/main/java/frc/robot/Path/README.md](Infrastructures/src/main/java/frc/robot/Path/README.md).
-> The math is in [docs/Path-design.md](docs/Path-design.md); a plain-language walk-through is in
-> [docs/Path-explained.md](docs/Path-explained.md).
+## Modules
 
-### Build a path
+| Module | Package | What it does | Guide |
+|---|---|---|---|
+| Path | `frc.robot.Path` | Distance-based path planner and follower | [Path/README.md](Infrastructures/src/main/java/frc/robot/Path/README.md), [design](docs/Path-design.md), [plain-language walk-through](docs/Path-explained.md) |
+| Kinematics | `frc.robot.Kinematics` | Swerve kinematics and an acceleration limiter | [Kinematics/README.md](Infrastructures/src/main/java/frc/robot/Kinematics/README.md), [design](docs/Kinematics-design.md) |
+| RobotPose | `frc.robot.RobotPose` | Odometry plus vision pose estimation | [RobotPose/README.md](Infrastructures/src/main/java/frc/robot/RobotPose/README.md), [design](docs/RobotPose-design.md) |
 
-Points are in meters, in field coordinates on the blue-alliance side. The last point is always a stop.
+Each module is independent: Kinematics and RobotPose each state that they do not need the other modules.
 
-```java
-Path path = new Path(new Point(1, 2), new Point(3, 4), new Point(5, 2));
+## Features
+
+### Path (`Infrastructures/src/main/java/frc/robot/Path/`)
+
+- Build a path from points in meters (`Point`, `Path`). Corners are rounded with arcs (`Arc`, `Line`, `Segment`), either with a chosen radius or an automatic one derived from `MAX_VELOCITY` and `MAX_RADIAL_ACCELERATION`.
+- Per-point heading (`withAngle`), stop points with an optional wait (`stop`, `stop(seconds)`).
+- `FollowPathCommand` drives the path using your own pose supplier, field-speeds supplier and field-relative drive consumer. `progress()` can be used for triggers.
+- Alliance flip: write paths for blue; the command flips them on red, by rotation or mirroring (`PathConfig.MIRRORED_FIELD`).
+- Load paths and autos from JSON in `src/main/deploy/paths` and `src/main/deploy/autos` (`PathLoader`, `AutoLoader`). The README refers to a "path designer app" that writes these files; no such app is in this repo.
+- Per-path speed, acceleration and turn-rate limits (see the commit history and the Path guide).
+
+### Kinematics (`.../Kinematics/`)
+
+- `DemaciaKinematics`: same constructor and methods as the `DemaciaCode` class of that name, so adopting it is an import change. Optional higher levels use measured module states and feed-forwards. Per its guide it discretizes over loop time and latency, scales wheel speed by measured module angle, and desaturates while preserving the drive/turn ratio.
+- `SwerveAccelerationLimiter`: limits how fast the field-relative velocity setpoint changes (skid, forward and tilt limits).
+- Settings in `KinematicsConfig`.
+- The Kinematics guide reports simulated average distance from the path of 36 cm (old kinematics) down to 12 cm (all three levels). These are the repo's own simulation numbers, documented in [docs/Kinematics-design.md](docs/Kinematics-design.md); they are not robot measurements.
+
+### RobotPose (`.../RobotPose/`)
+
+- `RobotPose`, `DemaciaPoseEstimator`, `DemaciaOdometry`: swerve odometry and gyro fused with vision, with each vision frame applied at its capture time (latency compensation).
+- Vision sources under `Vision/VisionTypes/`: Limelight MegaTag2 (`LimelightTagCamera3d`), Limelight 2D (`LimelightTagCamera2d`), PhotonVision (`PhotonVision`) and Meta Quest via QuestNav (`Quest`, `QuestFrameFilter`), configured through `VisionConfig`.
+- Frame jump filter with recovery, tilt-aware trust of wheel motion, `getFuturePose` for shooting on the move (as described in the module guide).
+- Optional high-rate odometry thread for CTRE hardware (`PhoenixOdometryThread`; 250 Hz on CAN FD, 100 Hz on CAN 2.0).
+- `PoseLogger` interface for dashboard entries and alerts.
+
+### Examples
+
+`Infrastructures/src/main/java/frc/robot/example/` has `ExampleChassis` and `ExampleSwerveWithPose`, which show the three modules wired together. `Robot.java` contains placeholder wiring so the project runs without a chassis.
+
+## Architecture
+
+```
+Drivetrain (your code)
+   |  module states, gyro                 ^ field-relative speeds
+   v                                      |
+RobotPose  --- pose, field speeds --->  Path (FollowPathCommand)
+(odometry + vision fusion)                |
+                                          v  chassis speeds
+                              Kinematics (DemaciaKinematics,
+                              SwerveAccelerationLimiter) -> module states
 ```
 
-| Call | What it does |
-|---|---|
-| `new Point(x, y)` | A point |
-| `.withAngle(Rotation2d)` | The robot faces this way at this point. The robot turns smoothly between angle points |
-| `.withRadius(r)` | Corner circle radius `r` m (default: automatic, `MAX_VELOCITY² / MAX_RADIAL_ACCELERATION`, shrunk to fit) |
-| `.stop()` | Stop exactly on this point |
-| `.stop(seconds)` | Stop, then wait that many seconds |
+The modules do not call each other. They connect through your drivetrain: RobotPose provides the pose, Path consumes suppliers and produces field-relative speeds, Kinematics turns chassis speeds into module states. `ExampleSwerveWithPose` shows one way to wire this.
 
-```java
-// heading on a point, and a wide corner
-Path path = new Path(
-    new Point(1, 2).withAngle(Rotation2d.fromDegrees(0)),
-    new Point(3, 4).withRadius(0.5),
-    new Point(5, 2));
-
-// stop on a point for 1.5 s, then continue
-Path stopping = new Path(new Point(1, 2), new Point(4, 2).stop(1.5), new Point(7, 4));
+```
+.
+├── docs/                      design notes (Kinematics, Path, RobotPose) and a library plan
+└── Infrastructures/           the Gradle (GradleRIO) project
+    ├── vendordeps/
+    └── src/
+        ├── main/java/frc/robot/
+        │   ├── Kinematics/
+        │   ├── Path/
+        │   ├── RobotPose/     (Estimation/, Vision/)
+        │   └── example/
+        └── test/java/frc/robot/   Path unit tests and a swerve simulation harness (sim/)
 ```
 
-A stop point is a sharp corner: the path arrives and leaves on straight lines. `Point` is immutable; `withAngle` and the other `withX` calls return a new object, so chain the calls.
+## Requirements
 
-### Create and run the command
+Taken from `Infrastructures/build.gradle` and `Infrastructures/vendordeps/`.
 
-Make a new command each time autonomous starts. A command can be used in only one composition.
-
-```java
-FollowPathCommand follow = new FollowPathCommand(
-    path, swerve::getPose, swerve::getFieldSpeeds, swerve::driveFieldRelative, swerve);
-follow.schedule();
-```
-
-The suppliers give the pose and the measured field-relative speeds; the consumer takes field-relative speeds. The command does not reset your pose: put the robot on the first point. If it is more than 0.5 m away, the command reports an error and finishes without driving.
-
-### Alliance flip
-
-Write every path for the blue alliance. On red, the command flips the path once when it starts. `PathConfig.MIRRORED_FIELD` picks the mode and is set per season: `false` rotates the field 180 degrees about its center, `true` mirrors it across `x = L / 2`, with `L` the field length from WPILib's AprilTag layout for the season.
-
-### Progress triggers
-
-`progress()` goes from 0 at the start to 1 at the end and never decreases during a run.
-
-```java
-new Trigger(() -> follow.progress() > 0.7).onTrue(intake.deployCommand());
-```
-
-The trigger's command must not require the drivetrain, or it cancels the path.
-
-### Path files
-
-`PathLoader.load("name")` reads `src/main/deploy/paths/name.json` (written by the path designer app) and returns a `Path`. Load paths when the robot starts, not in auto: a bad file throws with the file name and point index. `AutoLoader.load("name")` reads `src/main/deploy/autos/name.json` (an ordered list of path names) and returns the paths in order; run them with a `FollowPathCommand` each in a `SequentialCommandGroup`. The file format is in the [student guide](Infrastructures/src/main/java/frc/robot/Path/README.md#path-files).
-
-## Kinematics module
-
-Swerve kinematics for FRC robots. It converts the requested chassis speeds (forward, sideways, turn) into a state for each swerve module, and keeps the robot on its path when it drives and spins at the same time. It is a drop-in replacement for DemaciaCode's `DemaciaKinematics`: existing chassis code keeps working unchanged.
-
-> [!NOTE]
-> The full design, the math, simulation results and every setting are documented in
-> [docs/Kinematics-design.md](docs/Kinematics-design.md).
-
-### Requirements
-
-| Dependency | Version |
-|---|---|
-| [WPILib / GradleRIO](https://docs.wpilib.org/) | 2026.2.1 |
-| Java | 17 |
-| Vendor libraries | None |
-
-This package is self-contained: it does not need RobotPose or Path.
-
-### Getting started
-
-Adoption is split into three levels. Each level works on its own, and each one makes the robot follow its path more closely.
-
-**Level 1: change the import**
-
-```java
-import frc.robot.Kinematics.DemaciaKinematics;
-```
-
-**Level 2: pass the measured module states**
-
-In `Chassis.setVelocities`, pass the measured module states:
-
-```java
-SwerveModuleState[] states = demaciaKinematics.toSwerveModuleStates(speeds, getModuleStates());
-```
-
-**Level 3: add the feed-forwards**
-
-The feed-forwards tell the motors in advance how the speed and the angle are about to change, so they do not lag. Level 3 requires level 2.
-
-## RobotPose module
-
-Field-relative pose estimation for FRC swerve robots. RobotPose combines swerve odometry and the gyro with Limelight cameras (MegaTag2 or 2D), PhotonVision cameras and a Meta Quest running QuestNav, and returns one pose for autos, aiming and driving.
-
-### Requirements
-
-| Dependency | Version | Used for |
+| Dependency | Version | Needed by |
 |---|---|---|
-| [WPILib / GradleRIO](https://docs.wpilib.org/) | 2026.2.1 | Core |
-| Java | 17 | Core |
-| WPILib New Commands | 2026 | Core |
-| [CTRE Phoenix 6](https://v6.docs.ctr-electronics.com/) | 26.3.0 | `PhoenixOdometryThread` |
-| [QuestNavLib](https://questnav.gg/) | 2026-2.2.0 | `Quest` source |
-| [PhotonLib](https://docs.photonvision.org/) | v2026.3.4 | `PhotonVision` source |
-| [PathPlannerLib](https://pathplanner.dev/) | 2026.1.2 | In the project vendordeps; not used by `RobotPose` |
-| [LimelightHelpers](https://github.com/LimelightVision/limelightlib-wpijava) | Bundled | Limelight sources |
+| WPILib / GradleRIO | 2026.2.1 | All |
+| Java | 17 | All |
+| WPILib New Commands | 2026 | Path, examples |
+| CTRE Phoenix 6 | 26.3.0 | `PhoenixOdometryThread` |
+| QuestNavLib | 2026-2.2.0 | `Quest` source |
+| PhotonLib | v2026.3.4 | `PhotonVision` source |
+| PathPlannerLib | 2026.1.2 | Present in vendordeps; not used by the library modules |
+| LimelightHelpers | bundled in source | Limelight sources |
 
-### Installation
+Kinematics needs no vendor libraries.
 
-1. Copy [`Infrastructures/src/main/java/frc/robot/RobotPose`](Infrastructures/src/main/java/frc/robot/RobotPose) into your robot project, keeping the same package path.
-2. Install the **Phoenix 6**, **QuestNav** and **PhotonLib** (PhotonVision cameras) vendor libraries (WPILib → Manage Vendor Libraries). The vendordep files are in [`Infrastructures/vendordeps`](Infrastructures/vendordeps).
-3. Follow [Getting started](#getting-started).
+## Using it in a robot project
 
-> [!NOTE]
-> The full student guide with examples, getting started, vision source configs, and calibration is in
-> [Infrastructures/src/main/java/frc/robot/RobotPose/README.md](Infrastructures/src/main/java/frc/robot/RobotPose/README.md).
-> The design doc with simulation numbers and the full tuning table is in [docs/RobotPose-design.md](docs/RobotPose-design.md).
+1. Pick the module(s) you need and copy the package folder from `Infrastructures/src/main/java/frc/robot/` into your project, keeping the package path.
+2. For RobotPose, install the vendor libraries for the sources you use (Phoenix 6, QuestNav, PhotonLib). Their vendordep JSON files are in `Infrastructures/vendordeps/`.
+3. Follow the module guide linked above. Minimal Path example:
 
-## Build
+```java
+Path path = new Path(new Point(1, 2), new Point(3, 4).withRadius(0.5), new Point(5, 2));
+new FollowPathCommand(path, swerve::getPose, swerve::getFieldSpeeds,
+    swerve::driveFieldRelative, swerve).schedule();
+```
 
-Run these from the [`Infrastructures`](Infrastructures) directory:
+Points are in meters on the blue-alliance side. The command does not reset your pose, and finishes with an error if the robot starts more than 0.5 m from the first point. Set the constants in `PathConfig` for your robot and season.
+
+Kinematics: change the import to `frc.robot.Kinematics.DemaciaKinematics`, then optionally pass measured module states and add feed-forwards (levels 2 and 3 in its guide).
+
+## Build and test
+
+From `Infrastructures/`:
 
 ```
 ./gradlew build
 ./gradlew simulateJava
 ```
 
-On Windows, set `JAVA_HOME` to the WPILib 2026 JDK before running Gradle.
+On Windows, set `JAVA_HOME` to the WPILib 2026 JDK first (`C:\Users\Public\wpilib\2026\jdk` by default); a system Java 21 crashed the HAL during development. The test sources cover Path (`ArcTest`, `LineTest`, `PointTest`, `PathTest`, `PathLoaderTest`, `AutoLoaderTest`, `PathSimTest`) and use a swerve simulation harness in `src/test/java/frc/robot/sim/`.
 
-## Project structure
+## Status
 
-```
-.
-├── README.md
-├── docs/
-│   ├── Kinematics-design.md
-│   ├── Path-design.md
-│   ├── Path-explained.md
-│   └── RobotPose-design.md
-└── Infrastructures/src/main/java/frc/robot/
-    ├── Kinematics/
-    │   ├── README.md
-    │   ├── DemaciaKinematics.java
-    │   ├── KinematicsConfig.java
-    │   ├── KinematicsUtilities.java
-    │   └── SwerveAccelerationLimiter.java
-    ├── Path/
-    │   ├── README.md
-    │   ├── PathConfig.java
-    │   ├── Point.java
-    │   ├── Path.java
-    │   ├── Segment.java
-    │   ├── Line.java
-    │   ├── Arc.java
-    │   ├── PathFollower.java
-    │   └── FollowPathCommand.java
-    ├── RobotPose/
-    │   ├── README.md
-    │   ├── RobotPose.java
-    │   ├── PoseLogger.java
-    │   ├── Estimation/
-    │   │   ├── DemaciaOdometry.java
-    │   │   ├── DemaciaPoseEstimator.java
-    │   │   └── PhoenixOdometryThread.java
-    │   └── Vision/
-    │       ├── VisionSource.java
-    │       ├── BaseVisionSource.java
-    │       ├── VisionConfig.java
-    │       ├── TimestampedVisionMeasurement.java
-    │       ├── VisionTypes/
-    │       │   ├── LimelightTagCamera2d.java
-    │       │   ├── LimelightTagCamera3d.java
-    │       │   ├── PhotonVision.java
-    │       │   ├── Quest.java
-    │       │   └── QuestFrameFilter.java
-    │       └── visionConfigs/
-    │           └── *Config.java
-    └── example/
-        └── ExampleSwerveWithPose.java Path example (also uses Kinematics and RobotPose)
-```
+- Path: implemented and tested in simulation, not yet run on a robot (see the warning above).
+- Kinematics and RobotPose: documented with simulation results in their design docs; no unit tests in this repo. Whether they have run on a robot is not stated in the repo.
+- `docs/library-plan.md` describes a plan to publish the code as an importable library like a vendor library. It is marked as a plan awaiting approval; this has not been done.
+
+## Built with AI assistance
+
+This library was built with substantial AI assistance (Claude, through Claude Code). AI agents drafted parts of the design documents, the Java implementation, the JUnit tests and the module guides; I directed and reviewed the work. One commit in the history is authored by Claude.
 
 ## License
 
-The project is built on the WPILib template and uses the WPILib license. See
-[WPILib-License.md](Infrastructures/WPILib-License.md).
+The project is built on the WPILib template and includes the WPILib license: [Infrastructures/WPILib-License.md](Infrastructures/WPILib-License.md). There is no separate license file for the library's own code.
