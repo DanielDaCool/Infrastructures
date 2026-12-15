@@ -37,6 +37,14 @@ public interface VisionSource {
     boolean isConnected();
 
     /**
+     * Enable or disable this source. While disabled the jump filter is off, because the robot may
+     * be carried and every frame is then far from the estimate.
+     *
+     * @param enabled true to use this source's measurements, false to ignore them
+     */
+    void setEnabled(boolean enabled);
+
+    /**
      * Called once per loop on every source, before {@link #shouldUpdate()} or
      * {@link #getPoseEstimates()} is called on any of them. This is where the source reads
      * new data from its device (and, for MegaTag2, sends it the robot's heading first).

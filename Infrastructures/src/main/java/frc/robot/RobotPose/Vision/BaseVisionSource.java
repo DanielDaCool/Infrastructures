@@ -50,6 +50,9 @@ public abstract class BaseVisionSource implements VisionSource, Sendable {
     /** Robot pose from the newest frame (heading copied from the estimate). */
     protected Pose2d pose;
 
+    /** Whether this source's measurements are used by the estimator. */
+    private boolean enabled = true;
+
     private Field2d field;
 
     /** FPGA time the last used measurement was captured; NaN until one is used. */
@@ -112,6 +115,11 @@ public abstract class BaseVisionSource implements VisionSource, Sendable {
 
     public String getName() {
         return name;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
     }
 
     @Override

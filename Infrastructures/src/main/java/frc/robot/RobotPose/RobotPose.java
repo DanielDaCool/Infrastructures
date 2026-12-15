@@ -439,4 +439,19 @@ public final class RobotPose implements Sendable {
     public static synchronized RobotPose getInstance() {
         return instance;
     }
+
+    /** @return Every configured vision source, including the Quest if there is one. */
+    public List<VisionSource> getVisionSources() {
+        return sources;
+    }
+
+    /** @return How many times the jump filter has escaped and accepted rejected camera frames. */
+    public int getEscapes() {
+        return poseEstimator.getEscapes();
+    }
+
+    /** @return The pose estimator, e.g. to inject vision measurements in tests. */
+    public DemaciaPoseEstimator getPoseEstimator() {
+        return poseEstimator;
+    }
 }
